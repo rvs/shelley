@@ -62,6 +62,9 @@ Keep existing Tailscale SSH rules as they are.
   next logout; remove their node in the admin console.
 - **Removed nodes.** `shelley-tailnet logout` expires a node but leaves it
   listed in the admin console until you delete it.
+- **The host's own node.** Requests arriving from the host's Tailscale
+  node are refused whoever owns it, because every local user can send
+  traffic through it. Users open their Shelley from their own devices.
 - **Upgrades.** `apt upgrade` is enough. A running Shelley restarts into
   the new binary when its user is idle; the package restarts each user's
   endpoint.
@@ -122,6 +125,7 @@ restrictive, also ask the administrator for the per-node grant above.
 | Status says `NeedsMachineAuth` | an admin must approve the device |
 | Browser: certificate error or name not found | HTTPS certificates or MagicDNS are off for the tailnet |
 | `403 forbidden: this Shelley belongs to someone else` | you are signed in to Tailscale as someone else on that device; or ask the owner to add you |
+| `403 forbidden: use a device of your own…` | you opened the URL from the shared host itself; its Tailscale node is shared by every local user, so it is always refused |
 | `502` | Shelley is restarting; check `journalctl --user -u shelley` |
 | `Failed to connect to bus` from `systemctl --user` | `export XDG_RUNTIME_DIR=/run/user/$(id -u)`; `shelley-tailnet` sets this itself |
 | Link stopped working after months | node key expired; `shelley-tailnet status` shows a new login link |
@@ -145,5 +149,8 @@ boxes were verified on Ubuntu 24.04 with the packages installed from the
       instance; removing it revokes access.
 - [x] Reboot: both come back with the same URL and no new login.
 - [x] Package upgrade: both end up on the new version without user action.
-- [ ] Tailscale SSH to the host works before and after.
-- [ ] A user arriving over Tailscale SSH can run `shelley-tailnet enable`.
+- [x] Tailscale SSH to the host works before, while users are enabled, after
+      a reboot, and after `disable` and `logout`.
+- [x] A user arriving over Tailscale SSH can run `shelley-tailnet enable`.
+- [x] From the host itself, no local user (root included) can open any
+      user's URL, even one whose owner also owns the host's node.

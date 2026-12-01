@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -63,6 +64,11 @@ func serve(ctx context.Context, dir, backend string) error {
 	allow := &allowList{path: allowFile}
 	proxy := newProxy(backend)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fromThisHost(r.RemoteAddr) {
+			log.Printf("denied %s: this host's own tailnet node", r.RemoteAddr)
+			http.Error(w, "forbidden: use a device of your own, not the host Shelley runs on", http.StatusForbidden)
+			return
+		}
 		who, err := lc.WhoIs(r.Context(), r.RemoteAddr)
 		if err != nil || !authorized(who, tailcfg.UserID(owner.Load()), allow.has) {
 			if err == nil && who.UserProfile != nil {
@@ -161,6 +167,30 @@ func authorized(who *apitype.WhoIsResponse, owner tailcfg.UserID, allowed func(l
 		return false
 	}
 	return who.UserProfile.ID == owner || allowed(who.UserProfile.LoginName)
+}
+
+// fromThisHost reports whether a connection comes from the tailnet node of
+// the machine we run on (its system tailscaled). Every local user can
+// originate traffic from that node, so its tailnet identity says nothing
+// about who is asking; if it happens to be the owner's, admitting it would
+// open this Shelley to all of them.
+func fromThisHost(remoteAddr string) bool {
+	ap, err := netip.ParseAddrPort(remoteAddr)
+	if err != nil {
+		return true
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return true
+	}
+	for _, a := range addrs {
+		if ipn, ok := a.(*net.IPNet); ok {
+			if ip, ok := netip.AddrFromSlice(ipn.IP); ok && ip.Unmap() == ap.Addr().Unmap() {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // allowList is the owner's file of tailnet logins to share with, one per

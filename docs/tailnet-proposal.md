@@ -48,6 +48,10 @@ Access is enforced twice:
    It is served only if the caller's tailnet user is the node's owner or is
    listed in the owner's allow file; tagged callers are refused. This holds
    whatever the tailnet policy says.
+   Connections from the host's own tailnet node are refused before that:
+   every local user can originate traffic from it, so its identity proves
+   nothing. (Found in testing: with the host node owned by a Shelley
+   owner, any local user got that owner's Shelley.)
 2. **In the tailnet policy (recommended).** An `autogroup:self` grant on
    `tcp:443`, so other users cannot even connect.
 
@@ -103,9 +107,12 @@ The packaged implementation was then run through the acceptance list in
 [tailnet.md](tailnet.md#acceptance-checks) on a fresh VM, including reboot
 and package upgrade.
 
-Not tested: users arriving over Tailscale SSH (the host's `tailscaled` was
-not running), coexistence with a running system `tailscaled`, network-level
-denial under an `autogroup:self`-only policy, node key expiry and
+A second run with the host's `tailscaled` up and Tailscale SSH on covered:
+opt-in, `disable`, `enable` and `logout` from a Tailscale SSH session (which
+has no logind session and no `XDG_RUNTIME_DIR`), owner access from a
+separate node, upgrade and reboot, and SSH still working throughout.
+
+Not tested: network-level denial under an `autogroup:self`-only policy, node key expiry and
 re-login, distributions other than Ubuntu 24.04.
 
 ## What gets built

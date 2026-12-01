@@ -44,6 +44,21 @@ func TestAuthorized(t *testing.T) {
 	}
 }
 
+func TestFromThisHost(t *testing.T) {
+	for addr, want := range map[string]bool{
+		"127.0.0.1:1234":       true,  // an address of this machine
+		"100.64.0.1:1234":      false, // some other tailnet node
+		"[fd7a::1]:1234":       false,
+		"not an address":       true, // fail closed
+		"100.64.0.1":           true,
+		"[::ffff:127.0.0.1]:1": true,
+	} {
+		if got := fromThisHost(addr); got != want {
+			t.Errorf("fromThisHost(%q) = %v, want %v", addr, got, want)
+		}
+	}
+}
+
 func TestAllowListFollowsFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tailnet-allow")
 	a := &allowList{path: path}
