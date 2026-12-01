@@ -151,7 +151,7 @@ func systemctl(args ...string) error {
 // enable makes both services run now and from boot on, without a login
 // session, then walks the user through the tailnet login.
 func enable() error {
-	if err := run("loginctl", "enable-linger"); err != nil {
+	if err := run("loginctl", "enable-linger", strconv.Itoa(os.Getuid())); err != nil {
 		return err
 	}
 	// Lingering starts the user's service manager; wait for its bus.
