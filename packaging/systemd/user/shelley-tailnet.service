@@ -1,0 +1,18 @@
+[Unit]
+Description=Shelley tailnet endpoint (per-user)
+Documentation=file:///usr/share/doc/shelley-tailnet/tailnet.md
+# Deliberately not bound to shelley.service: this node must stay up while
+# Shelley restarts.
+
+[Service]
+# Tailnet identity (node key, certificates): ~/.local/state/shelley-tailnet
+StateDirectory=shelley-tailnet
+StateDirectoryMode=0700
+RuntimeDirectory=shelley-tailnet
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/shelley-tailnet serve -dir %S/shelley-tailnet -backend %t/shelley/web.sock
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

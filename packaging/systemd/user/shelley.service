@@ -1,0 +1,20 @@
+[Unit]
+Description=Shelley coding agent (per-user)
+Documentation=file:///usr/share/doc/shelley-tailnet/tailnet.md
+
+[Service]
+# State (SQLite DB, credentials): ~/.local/state/shelley
+StateDirectory=shelley
+StateDirectoryMode=0700
+# The web UI's socket; no TCP port, so other local users cannot reach it.
+RuntimeDirectory=shelley
+RuntimeDirectoryMode=0700
+# The package manager owns /usr/bin/shelley; a running Shelley restarts
+# itself into a newly installed binary.
+Environment=SHELLEY_SKIP_VERSION_CHECK=true
+ExecStart=/usr/bin/shelley -config /etc/shelley.json -db %S/shelley/shelley.db serve -listen-unix %t/shelley/web.sock
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
