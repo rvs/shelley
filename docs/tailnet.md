@@ -133,7 +133,7 @@ boxes were verified on Ubuntu 24.04 with the packages installed from the
 `.deb`s, on a tailnet whose policy lets every member reach every node.
 
 - [x] Each enables; both serve concurrently; each node is owned by its user.
-- [ ] Each opens their own URL from their own device, including a terminal.
+- [x] Each opens their own URL from their own device, including a terminal.
 - [x] Neither can open the other's URL (403, or no connection under a
       restrictive policy).
 - [x] On the host, neither can connect to the other's sockets or read
