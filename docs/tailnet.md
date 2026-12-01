@@ -1,7 +1,6 @@
 # Per-user Shelley over Tailscale: deployment and use
 
-This describes the design in [tailnet-proposal.md](tailnet-proposal.md).
-It is not implemented yet; commands and paths are the proposed ones.
+Design and rationale: [tailnet-proposal.md](tailnet-proposal.md).
 
 Each opted-in UNIX user gets their own always-on Shelley, running as
 them, at `https://shelley-<user>-<host>.<tailnet>.ts.net/`. Only the tailnet
@@ -25,7 +24,9 @@ apt install ./shelley_<ver>_linux_<arch>.deb ./shelley-tailnet_<ver>_linux_<arch
 ```
 
 Do not install `shelley-system` on a shared host: it runs one Shelley for
-the whole machine on port 8000.
+the whole machine on port 8000. (Before the packages were split, `shelley`
+itself did that. A machine that relies on it needs `shelley-system` from
+now on.)
 
 Nothing starts on install. Put shared model configuration in
 `/etc/shelley.json`; it is world-readable, so any key in it is shared by
@@ -59,9 +60,11 @@ Keep existing Tailscale SSH rules as they are.
   logs in again; or disable expiry for the node in the admin console.
 - **Offboarding.** `loginctl disable-linger <user>` stops their services at
   next logout; remove their node in the admin console.
+- **Removed nodes.** `shelley-tailnet logout` expires a node but leaves it
+  listed in the admin console until you delete it.
 - **Upgrades.** `apt upgrade` is enough. A running Shelley restarts into
-  the new binary when its user is idle; the proxy is restarted by the
-  package.
+  the new binary when its user is idle; the package restarts each user's
+  endpoint.
 
 ## For users
 
@@ -71,6 +74,7 @@ Keep existing Tailscale SSH rules as they are.
 $ shelley-tailnet enable
 To authenticate, visit: https://login.tailscale.com/a/…
 Serving https://shelley-alice-build1.example.ts.net/ (owner alice@example.com)
+Login expires 2027-05-30
 ```
 
 Open the login link and sign in **as yourself**: whoever signs in owns the
@@ -83,7 +87,7 @@ across logouts and reboots; no need to stay logged in to the host.
 shelley-tailnet status      # URL, owner, key expiry; shows a login link if one is needed
 shelley-tailnet disable     # stop; keeps conversations and the tailnet identity
 shelley-tailnet enable      # start again, same URL
-shelley-tailnet logout      # remove the tailnet identity from this host
+shelley-tailnet logout      # stop, and give up the tailnet identity; enable then asks for a new login
 journalctl --user -u shelley -u shelley-tailnet
 ```
 
@@ -113,28 +117,33 @@ restrictive, also ask the administrator for the per-node grant above.
 
 | symptom | cause |
 |---|---|
-| `enable` prints no URL, status says `NeedsLogin` | open the login link from `shelley-tailnet status` |
+| `enable` waits after printing a login link | open the link; `shelley-tailnet status` prints it again |
+| `enable` says the endpoint is not coming up | `journalctl --user -u shelley-tailnet`; usually MagicDNS or HTTPS certificates are off for the tailnet |
 | Status says `NeedsMachineAuth` | an admin must approve the device |
 | Browser: certificate error or name not found | HTTPS certificates or MagicDNS are off for the tailnet |
-| `403 forbidden: not the owner` | you are signed in to Tailscale as someone else on that device; or ask the owner to add you |
+| `403 forbidden: this Shelley belongs to someone else` | you are signed in to Tailscale as someone else on that device; or ask the owner to add you |
 | `502` | Shelley is restarting; check `journalctl --user -u shelley` |
 | `Failed to connect to bus` from `systemctl --user` | `export XDG_RUNTIME_DIR=/run/user/$(id -u)`; `shelley-tailnet` sets this itself |
 | Link stopped working after months | node key expired; `shelley-tailnet status` shows a new login link |
 
 ## Acceptance checks
 
-Run with two UNIX users who are two different tailnet users.
+Run with two UNIX users who are two different tailnet users. Checked
+boxes were verified on Ubuntu 24.04 with the packages installed from the
+`.deb`s, on a tailnet whose policy lets every member reach every node.
 
-- [ ] Each enables; both serve concurrently; each node is owned by its user.
+- [x] Each enables; both serve concurrently; each node is owned by its user.
 - [ ] Each opens their own URL from their own device, including a terminal.
-- [ ] Neither can open the other's URL (403, or no connection under a
+- [x] Neither can open the other's URL (403, or no connection under a
       restrictive policy).
-- [ ] On the host, neither can connect to the other's sockets or read
+- [x] On the host, neither can connect to the other's sockets or read
       their state directories.
-- [ ] No Shelley or proxy port answers on the host's LAN or public address.
-- [ ] An allow-file entry admits exactly that user to exactly that
+- [x] Nothing but the Tailscale peer API listens on TCP, and ports other
+      than 443 on the node are refused (the node is not a gateway to the
+      host's loopback).
+- [x] An allow-file entry admits exactly that user to exactly that
       instance; removing it revokes access.
-- [ ] Reboot: both come back with the same URL and no new login.
-- [ ] Package upgrade: both end up on the new version without user action.
+- [x] Reboot: both come back with the same URL and no new login.
+- [x] Package upgrade: both end up on the new version without user action.
 - [ ] Tailscale SSH to the host works before and after.
 - [ ] A user arriving over Tailscale SSH can run `shelley-tailnet enable`.

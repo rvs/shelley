@@ -1,6 +1,7 @@
 # Proposal: per-user Shelley on a shared host, reachable only over Tailscale
 
-Status: proposal, backed by a spike (2026-11-30). Nothing here is implemented yet.
+Status: implemented (`cmd/shelley-tailnet`, `packaging/`), following a
+spike on 2026-11-30. Kept as the design record.
 Companion: [tailnet.md](tailnet.md) (how it is deployed and used).
 
 ## Goal
@@ -98,6 +99,10 @@ Found and fixed during the spike: `BindsTo=` between the units stops the
 proxy for good whenever Shelley restarts (the units must be independent);
 `StateDirectory=` defaults to 0755 (set `StateDirectoryMode=0700`).
 
+The packaged implementation was then run through the acceptance list in
+[tailnet.md](tailnet.md#acceptance-checks) on a fresh VM, including reboot
+and package upgrade.
+
 Not tested: users arriving over Tailscale SSH (the host's `tailscaled` was
 not running), coexistence with a running system `tailscaled`, network-level
 denial under an `autogroup:self`-only policy, node key expiry and
@@ -107,7 +112,7 @@ re-login, distributions other than Ubuntu 24.04.
 
 ### 1. `shelley-tailnet` binary
 
-One Go `main`, about 300 lines, depending on `tailscale.com/tsnet` (the
+One Go `main`, depending on `tailscale.com/tsnet` (the
 module is already in `go.mod`). Subcommands:
 
 - `serve` — what the unit runs. Flags: `-dir`, `-backend`. Hostname is
@@ -115,8 +120,9 @@ module is already in `go.mod`). Subcommands:
   environment so a node can never be registered by an inherited key.
   Proxy rules: keep `Host`; replace `X-Forwarded-*`; flush immediately;
   pass upgrades. Writes `%t/shelley-tailnet/status.json` (state, login
-  URL when one is pending, URL, owner, key expiry) on every change.
-  Exits non-zero if the backend socket is not owned by its own UID.
+  URL when one is pending, URL, owner, key expiry) on every change, and
+  only says `Running` once the certificate is in hand. Refuses to proxy
+  to a backend socket that is not owned by its own UID.
 - `enable` — enable lingering, enable and start both units, print the
   login URL from the status file, wait, print the final URL and owner.
 - `status` — print the status file; non-zero exit unless serving.
@@ -132,10 +138,10 @@ New files under `packaging/`:
 
 - `systemd/user/shelley.service`, `systemd/user/shelley-tailnet.service`
   → `/usr/lib/systemd/user/`. Not enabled by the package.
-- `scripts/` for the new package: on upgrade, `try-restart` the proxy in
-  each running user manager (`systemctl --user -M <user>@`). Shelley needs
-  nothing: it restarts itself.
-- `doc/tailnet.md` → `/usr/share/doc/shelley-tailnet/`.
+- `scripts/tailnet/postinstall.sh`: on upgrade, `try-restart` the proxy
+  in each running user manager (`systemctl --user -M <user>@`). Shelley
+  needs nothing: it restarts itself.
+- `docs/tailnet.md` → `/usr/share/doc/shelley-tailnet/`.
 
 `shelley.service` (user):
 
@@ -207,27 +213,16 @@ Residual risks, to be documented for users:
 - The tsnet node keeps one TCP listener on all interfaces (the Tailscale
   peer API). It drops connections from non-peers.
 
-## Open decisions
+## Decisions taken
 
-1. **Where the proxy lives.** Recommended: `cmd/shelley-tailnet` in this
-   repo, so one release builds and versions both. It does not touch the
-   `shelley` binary. Alternative: its own repository.
-2. **Package split** as above, or keep one package and stop enabling the
-   system service on install.
-3. **Who may opt in.** Recommended: any local user; the tailnet's device
-   approval is the gate. Alternative: restrict execution of
-   `shelley-tailnet` to a `shelley-users` group.
-4. **UNIX user ↔ tailnet user mapping.** Optional admin file that makes
-   the proxy refuse to serve when the node owner is not the expected
-   tailnet user. Proposed for after the first release.
+1. The proxy lives in this repo as `cmd/shelley-tailnet`; the `shelley`
+   binary is untouched.
+2. The `.deb` is split in three, as above.
+3. Any local user may opt in; the tailnet's device approval is the gate.
 
-## Milestones
+## Not done
 
-1. `cmd/shelley-tailnet`: `serve` with owner check, allow file, status
-   file; unit tests for the access decision, header handling and socket
-   ownership check.
-2. `enable` / `status` / `disable` / `logout`; user units; package split;
-   Dockerfile follows.
-3. Verification on a shared host: the untested items above, plus the
-   acceptance list in [tailnet.md](tailnet.md#acceptance-checks).
-4. Admin mapping file; HTTP/2 on the tsnet listener if the UI needs it.
+- An admin-managed mapping of UNIX users to expected tailnet users, making
+  the proxy refuse to serve a node enrolled by anyone else.
+- HTTP/2 on the tsnet listener.
+- The untested items listed under "Spike evidence".

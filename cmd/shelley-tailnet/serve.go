@@ -65,7 +65,11 @@ func serve(ctx context.Context, dir, backend string) error {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		who, err := lc.WhoIs(r.Context(), r.RemoteAddr)
 		if err != nil || !authorized(who, tailcfg.UserID(owner.Load()), allow.has) {
-			log.Printf("denied %s (whois error: %v)", r.RemoteAddr, err)
+			if err == nil && who.UserProfile != nil {
+				log.Printf("denied %s", who.UserProfile.LoginName)
+			} else {
+				log.Printf("denied %s: %v", r.RemoteAddr, err)
+			}
 			http.Error(w, "forbidden: this Shelley belongs to someone else", http.StatusForbidden)
 			return
 		}
@@ -92,20 +96,25 @@ func serve(ctx context.Context, dir, backend string) error {
 		if ipnSt.Self != nil {
 			owner.Store(int64(ipnSt.Self.UserID))
 		}
+		if st.State == ipn.Running.String() && !listening {
+			ln, err := ts.ListenTLS("tcp", ":443")
+			if err != nil {
+				return err
+			}
+			// Get the certificate now, so the URL works as soon as it is
+			// published rather than after the first request's ACME exchange.
+			if _, _, err := lc.CertPair(ctx, ts.CertDomains()[0]); err != nil {
+				return fmt.Errorf("getting the HTTPS certificate: %w", err)
+			}
+			listening = true
+			go func() { errc <- http.Serve(ln, handler) }()
+		}
 		if st != last {
 			if err := writeStatus(st); err != nil {
 				return err
 			}
 			log.Print(st)
 			last = st
-		}
-		if st.State == ipn.Running.String() && !listening {
-			ln, err := ts.ListenTLS("tcp", ":443")
-			if err != nil {
-				return err
-			}
-			listening = true
-			go func() { errc <- http.Serve(ln, handler) }()
 		}
 		select {
 		case <-ctx.Done():
@@ -226,6 +235,7 @@ func tailnetLogout(dir string) error {
 	if err != nil {
 		return err
 	}
+	ts.UserLogf = func(string, ...any) {}
 	defer ts.Close()
 	lc, err := ts.LocalClient()
 	if err != nil {

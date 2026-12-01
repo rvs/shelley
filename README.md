@@ -107,6 +107,12 @@ make docker IMAGE=myrepo/shelley:tag
 The image is built with `docker build --squash` so the intermediate apt/dpkg
 layers are flattened away.
 
+## Shared hosts
+
+On a machine with several UNIX users, the `shelley-tailnet` package gives
+each of them their own always-on Shelley, reachable only by them over
+Tailscale. See [docs/tailnet.md](docs/tailnet.md).
+
 ## Dev Tricks
 
 If you want to see how mobile looks, and you're on your home
