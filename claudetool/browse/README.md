@@ -15,7 +15,7 @@ Uses an `action` field to select the operation:
 | `eval` | Evaluate JavaScript in the browser context |
 | `resize` | Resize the browser viewport |
 | `screenshot` | Take a screenshot of the page or a specific element |
-| `pdf` | Print the page to a PDF in `/tmp/shelley-pdfs/` |
+| `pdf` | Print the page to a PDF in `$TMPDIR/shelley-pdfs/` |
 | `console_logs` | Get recent browser console logs |
 | `clear_console_logs` | Clear all captured console logs |
 
@@ -59,5 +59,5 @@ for _, tool := range tools {
 
 ## Screenshot Storage
 
-Screenshots are saved to `/tmp/shelley-screenshots/` with a unique UUID filename.
+Screenshots are saved to `$TMPDIR/shelley-screenshots/` (private to the user) with a unique UUID filename.
 The web UI can fetch them using the `/api/read?path=...` endpoint.

@@ -9,6 +9,11 @@ StateDirectoryMode=0700
 # The web UI's socket; no TCP port, so other local users cannot reach it.
 RuntimeDirectory=shelley
 RuntimeDirectoryMode=0700
+# Scratch files (uploads, screenshots, downloads, job logs) and the temp
+# files of commands the agent runs: ~/.cache/shelley, not the shared /tmp.
+CacheDirectory=shelley
+CacheDirectoryMode=0700
+Environment=TMPDIR=%C/shelley
 # The package manager owns /usr/bin/shelley; a running Shelley restarts
 # itself into a newly installed binary.
 Environment=SHELLEY_SKIP_VERSION_CHECK=true

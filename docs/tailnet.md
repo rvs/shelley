@@ -62,6 +62,9 @@ Keep existing Tailscale SSH rules as they are.
   next logout; remove their node in the admin console.
 - **Removed nodes.** `shelley-tailnet logout` expires a node but leaves it
   listed in the admin console until you delete it.
+- **Scratch files.** Each user's Shelley keeps uploads, screenshots,
+  downloads and job logs in `~/.cache/shelley` (mode 0700), and sets
+  `TMPDIR` there for the commands it runs. Nothing clears it at reboot.
 - **The host's own node.** Requests arriving from the host's Tailscale
   node are refused whoever owns it, because every local user can send
   traffic through it. Users open their Shelley from their own devices.
