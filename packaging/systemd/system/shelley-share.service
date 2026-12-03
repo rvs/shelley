@@ -1,0 +1,26 @@
+[Unit]
+Description=Shelley share service (pages shared between this machine's users)
+Documentation=file:///usr/share/doc/shelley-share/sharing.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Its own unprivileged user: it holds every user's shared pages and none of
+# their other files.
+DynamicUser=yes
+# Pages, comments and the tailnet identity: /var/lib/shelley-share
+StateDirectory=shelley-share
+StateDirectoryMode=0700
+# The socket every user's Shelley connects to: /run/shelley-share/share.sock
+RuntimeDirectory=shelley-share
+RuntimeDirectoryMode=0755
+ExecStart=/usr/bin/shelley-share -dir %S/shelley-share -socket %t/shelley-share/share.sock -tailnet
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

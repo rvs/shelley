@@ -200,7 +200,7 @@ func runCLI(ctx context.Context, c *Client, cmd string, args []string) error {
 			return err
 		}
 		if req.Slug == "" {
-			req.Slug = slugify(strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs)))
+			req.Slug = Slugify(strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs)))
 		}
 		if req.Title == "" {
 			req.Title = titleOf(first, req.Files[first])

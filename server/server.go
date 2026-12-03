@@ -776,6 +776,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	api.HandleFunc("POST /api/model-providers/{id}/refresh", s.handleRefreshModelProvider)
 
 	s.registerMCPRoutes(api, mux)
+	s.registerShareRoutes(api)
 	s.registerProfileRoutes(api)
 	s.registerLivePreferenceRoutes(api)
 	s.registerWorkspaceRoutes(api)
@@ -2370,6 +2371,7 @@ func (s *Server) StartWithListeners(tcpListener net.Listener, socketPath string)
 	// Start auto-upgrade routine
 	go s.autoUpgradeRoutine()
 	go s.idleRestartRoutine()
+	go s.shareInboxRoutine(context.Background())
 
 	// Get actual port from listener. With -listen-unix the web UI is reachable
 	// only through a Unix socket; there is no port then, and

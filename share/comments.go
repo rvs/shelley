@@ -32,6 +32,8 @@ type commentJSON struct {
 	Quote     string         `json:"quote,omitempty"`
 	Body      string         `json:"body"`
 	Resolved  bool           `json:"resolved"`
+	Asked     bool           `json:"asked"`     // meant for the page's Shelley
+	Delivered bool           `json:"delivered"` // and that Shelley has it
 	CreatedAt time.Time      `json:"created_at"`
 	Reactions []reactionJSON `json:"reactions"`
 	Replies   []commentJSON  `json:"replies"`
@@ -40,7 +42,7 @@ type commentJSON struct {
 func commentOf(c sharedb.Comment) commentJSON {
 	return commentJSON{
 		ID: c.ID, ParentID: c.ParentID, Author: c.Author, Agent: c.Agent, Version: c.Version,
-		Block: c.Block, BlockText: c.BlockText, Quote: c.Quote, Body: c.Body, Resolved: c.Resolved,
+		Block: c.Block, BlockText: c.BlockText, Quote: c.Quote, Body: c.Body, Resolved: c.Resolved, Asked: c.Asked, Delivered: c.Delivered,
 		CreatedAt: c.CreatedAt, Reactions: []reactionJSON{}, Replies: []commentJSON{},
 	}
 }
@@ -89,7 +91,7 @@ func (s *Server) handleComments(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) handleCreateComment(w http.ResponseWriter, r *http.Request) error {
-	a, _, err := s.load(r, roleView)
+	a, role, err := s.load(r, roleView)
 	if err != nil {
 		return err
 	}
@@ -128,6 +130,10 @@ func (s *Server) handleCreateComment(w http.ResponseWriter, r *http.Request) err
 	c, err := s.store.q.CreateComment(ctx, sharedb.CreateCommentParams{
 		ArtifactID: a.ID, ParentID: req.ParentID, Author: v.Name, Agent: v.Agent, Version: latest.Number,
 		Block: req.Block, BlockText: req.BlockText, Quote: req.Quote, Body: req.Body,
+		// What reaches the owner's Shelley is acted on with the owner's
+		// powers, so only people the owner trusts with the page can ask it
+		// directly, and its own comments never come back to it.
+		Asked: strings.Contains(req.Body, "@shelley") && role >= roleEdit && !(v.Agent && v.Name == a.Owner),
 	})
 	if err != nil {
 		return err
@@ -184,6 +190,23 @@ func (s *Server) handleDeleteComment(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 	s.notify(artifactKey(a.ID))
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// handleAsk lets the owner pass anyone's comment on to their Shelley.
+func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) error {
+	a, c, _, err := s.comment(r, roleOwner)
+	if err != nil {
+		return err
+	}
+	if a.ConversationID == "" {
+		return errf(409, "not_listening", "No Shelley conversation is attached to this page. Publish it from one to attach it.")
+	}
+	if err := s.store.q.SetCommentAsked(r.Context(), c.ID); err != nil {
+		return err
+	}
+	s.notify(artifactKey(a.ID), ownerKey(a.Owner))
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -295,6 +318,9 @@ func (s *Server) handleInboxAck(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err := s.store.q.MarkDelivered(r.Context(), sharedb.MarkDeliveredParams{ID: req.ID, Owner: viewerOf(r).Name}); err != nil {
 		return err
+	}
+	if c, err := s.store.q.GetCommentByID(r.Context(), req.ID); err == nil {
+		s.notify(artifactKey(c.ArtifactID))
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

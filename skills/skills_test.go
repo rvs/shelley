@@ -737,8 +737,8 @@ func TestSkillsFoundRegardlessOfWorkingDir(t *testing.T) {
 
 func TestBuiltinSkills(t *testing.T) {
 	builtins := BuiltinSkills()
-	if len(builtins) != 11 {
-		t.Fatalf("expected exactly 11 built-in skills, got %d: %v", len(builtins), skillNames(builtins))
+	if len(builtins) != 12 {
+		t.Fatalf("expected exactly 12 built-in skills, got %d: %v", len(builtins), skillNames(builtins))
 	}
 
 	wantSkills := []string{"commit-highlights", "customizing-shelley", "excalidraw", "mcp", "node-and-js-frameworks", "previous-conversations", "reflection-integration", "schedule", "shelley-hooks", "suggesting-exe-dev-actions", "transcribing-audio"}

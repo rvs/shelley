@@ -171,11 +171,16 @@ func (s *Server) Handler(browser bool, identify func(*http.Request) (Viewer, err
 	api("PATCH /api/a/{owner}/{slug}/comments/{id}", s.handlePatchComment)
 	api("DELETE /api/a/{owner}/{slug}/comments/{id}", s.handleDeleteComment)
 	api("POST /api/a/{owner}/{slug}/comments/{id}/reactions", s.handleReact)
+	api("POST /api/a/{owner}/{slug}/comments/{id}/ask", s.handleAsk)
 	api("GET /c/{owner}/{slug}/{version}/{path...}", s.handleContent)
 	api("GET /link", s.handleLink)
 
 	static, _ := fs.Sub(webFS, "web")
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	files := http.StripPrefix("/static/", http.FileServerFS(static))
+	mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		files.ServeHTTP(w, r)
+	})
 	shell := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'")
 		w.Header().Set("Cache-Control", "no-cache")
@@ -222,11 +227,13 @@ const (
 
 var roleNames = []string{"", "view", "edit", "owner"}
 
-func (s *Server) role(ctx context.Context, v Viewer, a sharedb.Artifact) (int, error) {
+// role is what v may do with a. q is the transaction to read in, if any:
+// the store has one connection, so a read outside it would wait forever.
+func role(ctx context.Context, q *sharedb.Queries, v Viewer, a sharedb.Artifact) (int, error) {
 	if a.Owner == v.Name {
 		return roleOwner, nil
 	}
-	grants, err := s.store.q.ListGrants(ctx, a.ID)
+	grants, err := q.ListGrants(ctx, a.ID)
 	if err != nil {
 		return roleNone, err
 	}
@@ -252,7 +259,7 @@ func (s *Server) load(r *http.Request, need int) (sharedb.Artifact, int, error) 
 	if err != nil {
 		return a, roleNone, err
 	}
-	role, err := s.role(r.Context(), viewerOf(r), a)
+	role, err := role(r.Context(), s.store.q, viewerOf(r), a)
 	if err != nil {
 		return a, role, err
 	}
@@ -331,7 +338,7 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) error {
 	}
 	out := []artifactJSON{}
 	for _, a := range rows {
-		role, err := s.role(r.Context(), v, a)
+		role, err := role(r.Context(), s.store.q, v, a)
 		if err != nil {
 			return err
 		}
@@ -361,7 +368,8 @@ func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) error {
 
 var slugRE = regexp.MustCompile(`[^a-z0-9]+`)
 
-func slugify(s string) string {
+// Slugify turns a title into the short name used in a page's address.
+func Slugify(s string) string {
 	return strings.Trim(slugRE.ReplaceAllString(strings.ToLower(s), "-"), "-")
 }
 
@@ -389,9 +397,9 @@ func (s *Server) handlePublish(w http.ResponseWriter, r *http.Request) error {
 		req.Owner = v.Name
 	}
 	if req.Slug == "" {
-		req.Slug = slugify(req.Title)
+		req.Slug = Slugify(req.Title)
 	}
-	if req.Slug == "" || req.Slug != slugify(req.Slug) {
+	if req.Slug == "" || req.Slug != Slugify(req.Slug) {
 		return errf(400, "bad_request", "Give a title, or a slug of lowercase letters, digits and dashes.")
 	}
 	for p := range req.Files {
@@ -423,7 +431,7 @@ func (s *Server) handlePublish(w http.ResponseWriter, r *http.Request) error {
 		case err != nil:
 			return err
 		default:
-			role, err := s.role(ctx, v, a)
+			role, err := role(ctx, q, v, a)
 			if err != nil {
 				return err
 			}

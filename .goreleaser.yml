@@ -36,6 +36,20 @@ builds:
     ldflags:
       - -s -w
 
+  # The machine-wide share service (see docs/sharing.md). systemd only.
+  - id: shelley-share
+    binary: shelley-share
+    main: ./cmd/shelley-share
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+
 archives:
   - id: shelley
     ids:
@@ -47,7 +61,7 @@ archives:
       {{- .Os }}_
       {{- .Arch }}
 
-# Three packages: `shelley` is the binary; exactly one of the other two
+# Four packages: `shelley` is the binary; exactly one of the other two
 # decides how it runs. `shelley-system` is one Shelley for the machine, on a
 # TCP port; `shelley-tailnet` is one per opted-in user, on their tailnet.
 nfpms:
@@ -123,6 +137,29 @@ nfpms:
           mode: 0644
     scripts:
       postinstall: packaging/scripts/tailnet/postinstall.sh
+
+  # Optional, beside either of the two above: lets the machine's users
+  # share pages with each other.
+  - <<: *pkg
+    id: shelley-share
+    package_name: shelley-share
+    ids:
+      - shelley-share
+    description: Pages shared between the Shelley users of one machine, over Tailscale.
+    dependencies:
+      - shelley
+    contents:
+      - src: packaging/systemd/system/shelley-share.service
+        dst: /usr/lib/systemd/system/shelley-share.service
+        file_info:
+          mode: 0644
+      - src: docs/sharing.md
+        dst: /usr/share/doc/shelley-share/sharing.md
+        file_info:
+          mode: 0644
+    scripts:
+      postinstall: packaging/scripts/share/postinstall.sh
+      preremove: packaging/scripts/share/preremove.sh
 
 checksum:
   name_template: 'checksums.txt'

@@ -259,7 +259,7 @@ function shareDialog() {
   const a = S.art;
   const owner = a.role === "owner";
   const anchor = barEl.querySelector(".btn.primary");
-  const who = h("input", { class: "input", placeholder: "username on this machine, or tailnet login", autofocus: true, "aria-label": "Who to add" });
+  const who = h("input", { class: "input", placeholder: "username, or tailnet login", autofocus: true, "aria-label": "Who to add" });
   const role = h("select", { class: "select", "aria-label": "Role" }, h("option", { value: "view" }, "Can view"), h("option", { value: "edit" }, "Can edit"));
   const apply = (p) => p.then((art) => { S.art = art; render(); shareDialog(); }, fail);
   const add = () => who.value.trim() && apply(api("PUT", S.path + "/grants", { principal: who.value, role: role.value }));
@@ -370,7 +370,13 @@ function commentEl(c, thread) {
         EMOJI.map((x) => h("button", { "aria-label": x, onclick: () => { closePop(); react(x); } }, x))), e.currentTarget, "left") }, "☺ React"),
       c === thread && h("button", { class: "link muted", onclick: () => api("PATCH", `${S.path}/comments/${c.id}`, { resolved: !c.resolved }).catch(fail) }, c.resolved ? "Reopen" : "Resolve"),
       c === thread && h("button", { class: "link muted", onclick: () => copyLink("?comment=" + c.id) }, "Copy link"),
-      (c.author === S.me.name || S.art.role === "owner") && h("button", { class: "link muted", onclick: () => api("DELETE", `${S.path}/comments/${c.id}`).catch(fail) }, "Delete")));
+      (c.author === S.me.name || S.art.role === "owner") && h("button", { class: "link muted", onclick: () => api("DELETE", `${S.path}/comments/${c.id}`).catch(fail) }, "Delete"),
+      // Shelley acts with its owner's powers, so a reader's request waits for the owner.
+      c.asked && h("span", { class: "sub", title: c.delivered ? "The conversation that made this page has it" : "Waiting for that conversation to pick it up" }, c.delivered ? "🐚 Shelley has it" : "🐚 sending…"),
+      !c.asked && S.art.listening && S.art.role === "owner" && !(c.agent && c.author === S.art.owner)
+        && h("button", { class: "link", onclick: () => api("POST", `${S.path}/comments/${c.id}/ask`).catch(fail) }, "Send to Shelley"),
+      !c.asked && S.art.listening && S.art.role !== "owner" && c.body.includes("@shelley")
+        && h("span", { class: "sub" }, `Waiting for ${handle(S.art.owner)} to pass it to Shelley`)));
 }
 
 const drafts = new Map(); // thread id -> reply being typed, kept across redraws

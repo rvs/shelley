@@ -33,6 +33,7 @@ type Comment struct {
 	Quote      string    `json:"quote"`
 	Body       string    `json:"body"`
 	Resolved   bool      `json:"resolved"`
+	Asked      bool      `json:"asked"`
 	Delivered  bool      `json:"delivered"`
 	CreatedAt  time.Time `json:"created_at"`
 }

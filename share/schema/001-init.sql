@@ -60,7 +60,10 @@ CREATE TABLE comments (
     quote TEXT NOT NULL DEFAULT '',
     body TEXT NOT NULL,
     resolved BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Set when the owner's Shelley has taken a comment that mentions it.
+    -- asked: this comment is for the Shelley that published the page. Set at
+    -- once when the owner or an editor mentions @shelley; a viewer's mention
+    -- waits for the owner to pass it on. delivered: that Shelley has taken it.
+    asked BOOLEAN NOT NULL DEFAULT FALSE,
     delivered BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

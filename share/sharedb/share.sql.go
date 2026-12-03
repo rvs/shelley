@@ -67,8 +67,8 @@ func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) 
 }
 
 const createComment = `-- name: CreateComment :one
-INSERT INTO comments (artifact_id, parent_id, author, agent, version, block, block_text, quote, body)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, artifact_id, parent_id, author, agent, version, block, block_text, quote, body, resolved, delivered, created_at
+INSERT INTO comments (artifact_id, parent_id, author, agent, version, block, block_text, quote, body, asked)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, artifact_id, parent_id, author, agent, version, block, block_text, quote, body, resolved, asked, delivered, created_at
 `
 
 type CreateCommentParams struct {
@@ -81,6 +81,7 @@ type CreateCommentParams struct {
 	BlockText  string `json:"block_text"`
 	Quote      string `json:"quote"`
 	Body       string `json:"body"`
+	Asked      bool   `json:"asked"`
 }
 
 func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (Comment, error) {
@@ -94,6 +95,7 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 		arg.BlockText,
 		arg.Quote,
 		arg.Body,
+		arg.Asked,
 	)
 	var i Comment
 	err := row.Scan(
@@ -108,6 +110,7 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 		&i.Quote,
 		&i.Body,
 		&i.Resolved,
+		&i.Asked,
 		&i.Delivered,
 		&i.CreatedAt,
 	)
@@ -261,7 +264,7 @@ func (q *Queries) GetArtifactByID(ctx context.Context, id int64) (Artifact, erro
 }
 
 const getComment = `-- name: GetComment :one
-SELECT id, artifact_id, parent_id, author, agent, version, block, block_text, quote, body, resolved, delivered, created_at FROM comments WHERE id = ? AND artifact_id = ?
+SELECT id, artifact_id, parent_id, author, agent, version, block, block_text, quote, body, resolved, asked, delivered, created_at FROM comments WHERE id = ? AND artifact_id = ?
 `
 
 type GetCommentParams struct {
@@ -284,6 +287,33 @@ func (q *Queries) GetComment(ctx context.Context, arg GetCommentParams) (Comment
 		&i.Quote,
 		&i.Body,
 		&i.Resolved,
+		&i.Asked,
+		&i.Delivered,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getCommentByID = `-- name: GetCommentByID :one
+SELECT id, artifact_id, parent_id, author, agent, version, block, block_text, quote, body, resolved, asked, delivered, created_at FROM comments WHERE id = ?
+`
+
+func (q *Queries) GetCommentByID(ctx context.Context, id int64) (Comment, error) {
+	row := q.db.QueryRowContext(ctx, getCommentByID, id)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.ArtifactID,
+		&i.ParentID,
+		&i.Author,
+		&i.Agent,
+		&i.Version,
+		&i.Block,
+		&i.BlockText,
+		&i.Quote,
+		&i.Body,
+		&i.Resolved,
+		&i.Asked,
 		&i.Delivered,
 		&i.CreatedAt,
 	)
@@ -419,7 +449,7 @@ func (q *Queries) ListArtifacts(ctx context.Context, principals []string) ([]Art
 }
 
 const listComments = `-- name: ListComments :many
-SELECT id, artifact_id, parent_id, author, agent, version, block, block_text, quote, body, resolved, delivered, created_at FROM comments WHERE artifact_id = ? ORDER BY id
+SELECT id, artifact_id, parent_id, author, agent, version, block, block_text, quote, body, resolved, asked, delivered, created_at FROM comments WHERE artifact_id = ? ORDER BY id
 `
 
 func (q *Queries) ListComments(ctx context.Context, artifactID int64) ([]Comment, error) {
@@ -443,6 +473,7 @@ func (q *Queries) ListComments(ctx context.Context, artifactID int64) ([]Comment
 			&i.Quote,
 			&i.Body,
 			&i.Resolved,
+			&i.Asked,
 			&i.Delivered,
 			&i.CreatedAt,
 		); err != nil {
@@ -514,10 +545,9 @@ func (q *Queries) ListLinksOf(ctx context.Context, username string) ([]string, e
 }
 
 const listMentions = `-- name: ListMentions :many
-SELECT c.id, c.artifact_id, c.parent_id, c.author, c.agent, c.version, c.block, c.block_text, c.quote, c.body, c.resolved, c.delivered, c.created_at, a.owner, a.slug, a.title, a.conversation_id
+SELECT c.id, c.artifact_id, c.parent_id, c.author, c.agent, c.version, c.block, c.block_text, c.quote, c.body, c.resolved, c.asked, c.delivered, c.created_at, a.owner, a.slug, a.title, a.conversation_id
 FROM comments c JOIN artifacts a ON a.id = c.artifact_id
-WHERE a.owner = ? AND a.conversation_id != '' AND NOT c.delivered
-  AND c.body LIKE '%@shelley%' AND NOT (c.agent AND c.author = a.owner)
+WHERE a.owner = ? AND a.conversation_id != '' AND c.asked AND NOT c.delivered
 ORDER BY c.id
 `
 
@@ -533,6 +563,7 @@ type ListMentionsRow struct {
 	Quote          string    `json:"quote"`
 	Body           string    `json:"body"`
 	Resolved       bool      `json:"resolved"`
+	Asked          bool      `json:"asked"`
 	Delivered      bool      `json:"delivered"`
 	CreatedAt      time.Time `json:"created_at"`
 	Owner          string    `json:"owner"`
@@ -563,6 +594,7 @@ func (q *Queries) ListMentions(ctx context.Context, owner string) ([]ListMention
 			&i.Quote,
 			&i.Body,
 			&i.Resolved,
+			&i.Asked,
 			&i.Delivered,
 			&i.CreatedAt,
 			&i.Owner,
@@ -694,6 +726,15 @@ INSERT INTO migrations (name) VALUES (?)
 
 func (q *Queries) RecordMigration(ctx context.Context, name string) error {
 	_, err := q.db.ExecContext(ctx, recordMigration, name)
+	return err
+}
+
+const setCommentAsked = `-- name: SetCommentAsked :exec
+UPDATE comments SET asked = TRUE WHERE id = ?
+`
+
+func (q *Queries) SetCommentAsked(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, setCommentAsked, id)
 	return err
 }
 

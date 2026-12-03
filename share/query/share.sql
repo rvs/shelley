@@ -76,8 +76,8 @@ DELETE FROM grants WHERE artifact_id = ? AND principal = ?;
 SELECT * FROM grants WHERE artifact_id = ? ORDER BY principal;
 
 -- name: CreateComment :one
-INSERT INTO comments (artifact_id, parent_id, author, agent, version, block, block_text, quote, body)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO comments (artifact_id, parent_id, author, agent, version, block, block_text, quote, body, asked)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: GetComment :one
 SELECT * FROM comments WHERE id = ? AND artifact_id = ?;
@@ -105,8 +105,7 @@ DELETE FROM reactions WHERE comment_id = ? AND author = ? AND emoji = ?;
 -- Comments that ask the owner's Shelley for something and were not taken yet.
 SELECT c.*, a.owner, a.slug, a.title, a.conversation_id
 FROM comments c JOIN artifacts a ON a.id = c.artifact_id
-WHERE a.owner = ? AND a.conversation_id != '' AND NOT c.delivered
-  AND c.body LIKE '%@shelley%' AND NOT (c.agent AND c.author = a.owner)
+WHERE a.owner = ? AND a.conversation_id != '' AND c.asked AND NOT c.delivered
 ORDER BY c.id;
 
 -- name: MarkDelivered :exec
@@ -119,3 +118,9 @@ ON CONFLICT (artifact_id, principal) DO UPDATE SET version = MAX(seen.version, e
 
 -- name: GetSeen :one
 SELECT version FROM seen WHERE artifact_id = ? AND principal = ?;
+
+-- name: SetCommentAsked :exec
+UPDATE comments SET asked = TRUE WHERE id = ?;
+
+-- name: GetCommentByID :one
+SELECT * FROM comments WHERE id = ?;

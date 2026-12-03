@@ -141,7 +141,7 @@ IMAGE ?= shelley:latest
 # make's $(shell ...) call and breaks parsing. A sed pipeline has no such issue.
 DEB_ARCH := $(shell uname -m | sed -e 's/^x86_64$$/amd64/' -e 's/^aarch64$$/arm64/')
 
-# Build the .debs (shelley, shelley-system, shelley-tailnet) via goreleaser
+# Build the .debs (shelley, shelley-system, shelley-tailnet, shelley-share) via goreleaser
 # (snapshot: no git tag required). Output lands in
 # dist/<package>_<version>_linux_<arch>.deb.
 deb: exe-scroll-all ui-release templates
