@@ -31,6 +31,7 @@ import (
 	"shelley.exe.dev/modelsources"
 	"shelley.exe.dev/server"
 	_ "shelley.exe.dev/server/notifications/channels" // register channel types
+	"shelley.exe.dev/share"
 	"shelley.exe.dev/siwc"
 	"shelley.exe.dev/skills"
 	"shelley.exe.dev/templates"
@@ -98,6 +99,7 @@ func main() {
 		fmt.Fprintf(flag.CommandLine.Output(), "  dtach <new|attach> ...        Legacy persistent PTY session helper\n")
 		fmt.Fprintf(flag.CommandLine.Output(), "  highlights <scaffold|verify|attach|show> ...  Commit file order and line highlights (git notes)\n")
 		fmt.Fprintf(flag.CommandLine.Output(), "  exe-scroll [args]              Run the embedded exe-scroll binary\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "  share <command>               Publish pages for other users and their Shelleys\n")
 		fmt.Fprintf(flag.CommandLine.Output(), "  unpack-template <name> <dir>  Unpack a project template to a directory\n")
 		fmt.Fprintf(flag.CommandLine.Output(), "  version                       Print version information as JSON\n")
 		fmt.Fprintf(flag.CommandLine.Output(), "\nUse '%s <command> -h' for command-specific help\n", os.Args[0])
@@ -129,6 +131,8 @@ func main() {
 		client.RunFleet(args[1:])
 	case "skill":
 		runSkill(args[1:])
+	case "share":
+		share.RunCLI(args[1:])
 	case "dtach":
 		runDtach(args[1:])
 	case "highlights":
