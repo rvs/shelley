@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -14,6 +15,11 @@ import (
 
 const BtwReaderKind = "btw_reader"
 
+// PresenterKind marks the child that keeps a presentation page of its parent
+// (see docs/presenter.md). Like a BTW reader it is detached from its
+// parent's turns and reads the parent as a frozen reference.
+const PresenterKind = "presenter"
+
 type BtwReaderIdentity struct {
 	ConversationID       string           `json:"conversation_id"`
 	ParentConversationID string           `json:"parent_conversation_id"`
@@ -23,9 +29,18 @@ type BtwReaderIdentity struct {
 // ManagedBtwReaderIdentity validates all metadata that makes a conversation a
 // managed BTW reader. Callers must not key behavior off Kind alone.
 func ManagedBtwReaderIdentity(conversation generated.Conversation) (BtwReaderIdentity, bool) {
+	return managedReaderIdentity(conversation, BtwReaderKind)
+}
+
+// PresenterIdentity is ManagedBtwReaderIdentity for a presenter.
+func PresenterIdentity(conversation generated.Conversation) (BtwReaderIdentity, bool) {
+	return managedReaderIdentity(conversation, PresenterKind)
+}
+
+func managedReaderIdentity(conversation generated.Conversation, kind string) (BtwReaderIdentity, bool) {
 	options := ParseConversationOptions(conversation.ConversationOptions)
 	if conversation.ParentConversationID == nil || conversation.UserInitiated ||
-		options.Kind != BtwReaderKind || options.ParentPointer == nil || !options.ParentPointer.valid() {
+		options.Kind != kind || options.ParentPointer == nil || !options.ParentPointer.valid() {
 		return BtwReaderIdentity{}, false
 	}
 	return BtwReaderIdentity{
@@ -57,13 +72,14 @@ func scrubManagedBtwOptions(raw string) (string, bool, error) {
 
 type CreateBtwReaderConversationParams struct {
 	ConversationID string
+	Kind           string // default BtwReaderKind
 	SlugBase       string
 	ParentID       string
 	Cwd            *string
 	Model          *string
 	ParentPointer  BtwParentPointer
 	ThinkingLevel  string
-	SystemMessage  llm.Message
+	SystemMessage  llm.Message // empty: the conversation makes its own on first use
 	UserMessage    llm.Message
 	UserData       any
 }
@@ -83,8 +99,9 @@ func (db *DB) CreateBtwReaderConversation(ctx context.Context, params CreateBtwR
 		}
 	}
 	options, err := json.Marshal(ConversationOptions{
-		Kind:          BtwReaderKind,
+		Kind:          cmp.Or(params.Kind, BtwReaderKind),
 		ParentPointer: &params.ParentPointer,
+		SyncedPointer: &params.ParentPointer,
 		ThinkingLevel: params.ThinkingLevel,
 	})
 	if err != nil {
@@ -113,13 +130,15 @@ func (db *DB) CreateBtwReaderConversation(ctx context.Context, params CreateBtwR
 				return err
 			}
 		}
-		for _, message := range []CreateMessageParams{
-			{ConversationID: conversationID, Type: MessageTypeSystem, LLMData: params.SystemMessage},
-			{
-				ConversationID: conversationID, Type: MessageTypeUser, LLMData: params.UserMessage,
-				UserData: params.UserData, MarkAgentStart: true, BumpTimestamp: true,
-			},
-		} {
+		var messages []CreateMessageParams
+		if len(params.SystemMessage.Content) > 0 {
+			messages = append(messages, CreateMessageParams{ConversationID: conversationID, Type: MessageTypeSystem, LLMData: params.SystemMessage})
+		}
+		messages = append(messages, CreateMessageParams{
+			ConversationID: conversationID, Type: MessageTypeUser, LLMData: params.UserMessage,
+			UserData: params.UserData, MarkAgentStart: true, BumpTimestamp: true,
+		})
+		for _, message := range messages {
 			if _, err := insertMessageTx(ctx, q, message); err != nil {
 				return err
 			}

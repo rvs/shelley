@@ -944,6 +944,7 @@ func (s *Server) decorateConversations(conversations []db.ConversationListItem, 
 func (s *Server) registerConversationRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/conversations/themes", s.handleConversationThemesIndex)
 	mux.HandleFunc("GET /api/conversation/{id}/themes", s.handleConversationThemes)
+	mux.HandleFunc("GET /api/conversation/{id}/presenter", s.handlePresenter)
 	// GET /api/conversation/<id> - returns all messages (can be large, compress)
 	mux.Handle("GET /api/conversation/{id}", compressionHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.handleGetConversation(w, r, r.PathValue("id"))
@@ -1457,6 +1458,22 @@ func (s *Server) handleChatConversation(w http.ResponseWriter, r *http.Request, 
 			writeJSON(w, http.StatusAccepted, map[string]any{"status": "accepted", "btw": descriptor})
 			return
 		}
+	}
+
+	// /present, like /btw, starts or messages a detached child and is no
+	// turn of this conversation.
+	if intent, ok := parsePresent(req.Message); ok {
+		presenter, err := s.present(ctx, conversationID, intent)
+		if errors.Is(err, errNestedBtwReader) || errors.Is(err, errBtwParentDraft) || errors.Is(err, errNothingToPresent) {
+			http.Error(w, strings.ReplaceAll(err.Error(), "/btw", "/present"), http.StatusBadRequest)
+			return
+		}
+		if err != nil {
+			s.internalError(w, "Failed to start the presenter", err, "conversationID", conversationID)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{"status": "accepted", "presenter": presenter})
+		return
 	}
 
 	// Drafts can have their model/cwd retargeted right up to send. Validate

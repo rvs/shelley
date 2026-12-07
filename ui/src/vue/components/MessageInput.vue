@@ -1928,7 +1928,7 @@ async function handleQueueMessage() {
   if (interceptSkillSubmission()) return;
   const dispatch = composerDispatch(message.value, { intent: "queue" });
   if (openTerminalIfRequested(dispatch)) return;
-  if (dispatch.route === "btw") {
+  if (dispatch.route === "btw" || dispatch.route === "present") {
     await handleSendNow();
     return;
   }

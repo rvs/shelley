@@ -192,6 +192,12 @@
       "
     />
 
+    <PresenterStrip
+      :conversation-id="conversationId"
+      :refresh-key="`${conversationWorking}-${presenterTick}`"
+      @present="sendMessage('/present', [], false, false)"
+    />
+
     <!-- Messages area -->
     <div class="messages-area-wrapper" :aria-busy="loading">
       <PageFrames
@@ -945,6 +951,7 @@
 import { provideIframeVersions } from "../composables/iframeVersions";
 import OnboardingCards from "./OnboardingCards.vue";
 import ProjectHeader from "./ProjectHeader.vue";
+import PresenterStrip from "./PresenterStrip.vue";
 import PageTabStrip from "./PageTabStrip.vue";
 import ConversationPlace from "./ConversationPlace.vue";
 import PageFrames from "./PageFrames.vue";
@@ -1408,6 +1415,8 @@ const tocPending = computed(
     !!props.conversationId && !props.currentConversation?.is_draft && messages.value.length === 0,
 );
 const btwExchanges = ref<BtwExchange[]>([]);
+// Bumped when this conversation's presenter may have changed.
+const presenterTick = ref(0);
 
 // The id of the bottom-most message in the conversation. Provided to
 // descendant Message components (through the recursive MessageRenderNode) so
@@ -4652,6 +4661,26 @@ async function sendMessage(
     const path = commandLine.slice(SLASH_COMMANDS.TRANSCRIPTION.command.length).trim();
     if (!path) throw new Error("Provide a recording path to transcribe.");
     await submitTranscriptionCommand(path, contextLines.join("\n").trim());
+    return;
+  }
+
+  if (dispatch.route === "present") {
+    if (!props.conversationId || props.currentConversation?.is_draft) {
+      const err = new Error("Start a conversation before presenting it.");
+      error.value = err.message;
+      throw err;
+    }
+    try {
+      error.value = null;
+      const request = { message, model: selectedModel.value };
+      await (fromComposer
+        ? sendComposerCommand(props.conversationId, request)
+        : api.sendMessage(props.conversationId, request));
+      presenterTick.value++;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "Failed to start the presenter";
+      throw err;
+    }
     return;
   }
 

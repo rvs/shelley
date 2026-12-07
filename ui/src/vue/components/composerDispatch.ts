@@ -2,7 +2,7 @@ export type ComposerSubmissionIntent = "send" | "send-now" | "queue";
 
 export type ComposerDispatch =
   | { route: "btw"; question: string }
-  | { route: "send" | "queue" | "btw-blocked" | "terminal" };
+  | { route: "send" | "queue" | "btw-blocked" | "terminal" | "present" };
 
 interface ComposerDispatchOptions {
   intent?: ComposerSubmissionIntent;
@@ -25,6 +25,9 @@ export function composerDispatch(
     if (options.isChildConversation) return { route: "btw-blocked" };
     return { route: "btw", question };
   }
+
+  // Like /btw, /present is no turn of this conversation: it is never queued.
+  if (/^[ \t\r\n]*\/present(?:$|[ \t\r\n])/.test(message)) return { route: "present" };
 
   const intent = options.intent ?? "send";
   if (intent === "queue") return { route: "queue" };

@@ -25,6 +25,13 @@ type heldLLMCall struct {
 	request *llm.Request
 	release chan struct{}
 	once    sync.Once
+	err     error // what the call returns instead of an answer
+}
+
+// Fail makes the held call return err.
+func (c *heldLLMCall) Fail(err error) {
+	c.err = err
+	c.Release()
 }
 
 func (c *heldLLMCall) Release() { c.once.Do(func() { close(c.release) }) }
@@ -61,6 +68,9 @@ func (s *heldLLMService) Do(ctx context.Context, request *llm.Request) (*llm.Res
 	s.mu.Unlock()
 	select {
 	case <-call.release:
+		if call.err != nil {
+			return nil, call.err
+		}
 		return s.Service.Do(ctx, request)
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -179,10 +189,15 @@ func postBtw(t *testing.T, server *Server, parentID, question string, queue bool
 
 func releaseAndWaitIdle(t *testing.T, server *Server, conversationID string, call *heldLLMCall) {
 	t.Helper()
+	endAndWaitIdle(t, server, conversationID, call.Release)
+}
+
+func endAndWaitIdle(t *testing.T, server *Server, conversationID string, end func()) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	next := server.streamPub.Subscribe(ctx, 0)
-	call.Release()
+	end()
 	for {
 		event, ok := next()
 		if !ok {

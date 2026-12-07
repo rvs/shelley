@@ -314,9 +314,9 @@ func (s *Server) cancelSubagentTree(ctx context.Context, parentID string) {
 			if !isManagedChild(child) {
 				continue
 			}
-			if isBtwReader(child) {
-				// A BTW is detached from parent-turn cancellation. Do not
-				// cancel it or traverse through it.
+			if isDetachedChild(child) {
+				// A BTW or presenter is detached from parent-turn
+				// cancellation. Do not cancel it or traverse through it.
 				continue
 			}
 			if visited[child.ConversationID] {
