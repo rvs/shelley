@@ -132,11 +132,23 @@
       </button>
       <button v-if="canExport" class="overflow-menu-item" @click="onExport">
         <i class="pi pi-download chat-menu-icon" aria-hidden="true" />
-        {{ t("exportConversation") }}
+        {{ shareAvailable ? t("exportOrShareConversation") : t("exportConversation") }}
         <span class="overflow-menu-shortcut hide-on-mobile"
           ><kbd>{{ menuShortcutLabel("export") }}</kbd></span
         >
       </button>
+      <a
+        v-if="shareAvailable && shareBaseUrl"
+        class="overflow-menu-item"
+        :href="shareBaseUrl"
+        target="_blank"
+        rel="noopener"
+        data-testid="shared-pages-link"
+        @click="hide"
+      >
+        <i class="pi pi-share-alt chat-menu-icon" aria-hidden="true" />
+        {{ t("sharedPages") }}
+      </a>
       <button
         v-if="canMarkUnread"
         class="overflow-menu-item"
@@ -381,6 +393,7 @@ import { useConversationView } from "../composables/conversationView";
 import { menuShortcutAriaKeys, menuShortcutLabel } from "../../utils/menuShortcuts";
 import { tildifyPath } from "../../utils/tildify";
 import { workspaceMode } from "../../utils/workspaceMode";
+import { checkShareService, shareAvailable, shareBaseUrl } from "../composables/shareService";
 import { type ThemeMode, getStoredTheme, setStoredTheme, applyTheme } from "../../services/theme";
 import {
   isChannelEnabled,
@@ -427,6 +440,8 @@ const { t, locale, setLocale } = useI18n();
 const { conversationViewMode, setConversationViewMode } = useConversationView(
   toRef(props, "messageUser"),
 );
+
+checkShareService();
 
 const triggerRef = ref<{ $el: HTMLButtonElement } | null>(null);
 const popoverRef = ref<InstanceType<typeof Popover> | null>(null);

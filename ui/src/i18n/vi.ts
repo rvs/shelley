@@ -95,6 +95,8 @@ export const vi: TranslationKeys = {
   terminal: "Terminal",
   archiveConversation: "Hội thoại đã lưu trữ",
   exportConversation: "Xuất hội thoại",
+  exportOrShareConversation: "Xuất hoặc chia sẻ hội thoại",
+  sharedPages: "Trang đã chia sẻ",
   checkForNewVersion: "Kiểm tra cập nhật",
   conversationView: "Chế độ xem cuộc trò chuyện",
   seeAllMessages: "Xem tất cả",

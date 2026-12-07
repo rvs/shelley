@@ -17332,6 +17332,29 @@ kbd {
   overflow: auto;
   padding: 16px 22px;
 }
+
+.export-shared {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  font-size: var(--font-size-14);
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg-base));
+  border-bottom: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+}
+.export-shared > span {
+  flex: 1 1 auto;
+}
+.export-shared a.export-btn {
+  text-decoration: none;
+  line-height: normal;
+}
+.export-shared-error {
+  background: color-mix(in srgb, var(--error-text, #c0392b) 12%, var(--bg-base));
+  border-bottom-color: color-mix(in srgb, var(--error-text, #c0392b) 35%, transparent);
+}
 .export-toast {
   position: fixed;
   bottom: 18px;

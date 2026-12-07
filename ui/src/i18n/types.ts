@@ -93,6 +93,8 @@ export interface TranslationKeys {
   terminal: string;
   archiveConversation: string;
   exportConversation: string;
+  exportOrShareConversation: string;
+  sharedPages: string;
   checkForNewVersion: string;
   conversationView: string;
   seeAllMessages: string;

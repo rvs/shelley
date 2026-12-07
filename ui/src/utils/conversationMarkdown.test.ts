@@ -91,17 +91,20 @@ function check(name: string, cond: boolean, detail = "") {
     }),
   ];
   const md = conversationToMarkdown(conversation, messages);
-  check("tool name", md.includes("`bash`"), md);
+  check("tool name", md.includes("<code>bash</code> ls</summary>"), md);
   check("tool input fenced", md.includes('"command"') && md.includes("ls"));
   check("tool result", md.includes("file.txt"));
   check("tool result collapsible", md.includes("<details>"));
+  check("result inside its call, once", md.split("file.txt").length === 2 && md.split("<details>").length === 2, md);
+  const two = conversationToMarkdown(conversation, [...messages, msg({ type: "agent", llm_data: llm([{ Type: 2, Text: "done" }]) })]);
+  check("one heading per assistant turn", two.split("## Assistant").length === 2, two);
 
   // Excluding tool outputs drops the result body but keeps the call + input.
   const noOutputs = conversationToMarkdown(conversation, messages, {
     includeToolOutputs: false,
   });
   check("tool output excluded", !noOutputs.includes("file.txt"), noOutputs);
-  check("tool call still present", noOutputs.includes("`bash`"), noOutputs);
+  check("tool call still present", noOutputs.includes("<code>bash</code>"), noOutputs);
   check("tool input still present", noOutputs.includes("ls"), noOutputs);
 }
 

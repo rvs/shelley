@@ -784,6 +784,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	api.HandleFunc("POST /api/model-providers/{id}/refresh", s.handleRefreshModelProvider)
 
 	s.registerMCPRoutes(api, mux)
+	s.registerShareRoutes(api)
 	s.registerProfileRoutes(api)
 	s.registerLivePreferenceRoutes(api)
 	s.registerWorkspaceRoutes(api)

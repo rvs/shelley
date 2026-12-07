@@ -93,6 +93,8 @@ export const zhTW: TranslationKeys = {
   terminal: "終端機",
   archiveConversation: "封存對話",
   exportConversation: "匯出對話",
+  exportOrShareConversation: "匯出或分享對話",
+  sharedPages: "共享頁面",
   checkForNewVersion: "檢查新版本",
   conversationView: "對話檢視",
   seeAllMessages: "查看全部",

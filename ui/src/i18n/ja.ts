@@ -93,6 +93,8 @@ export const ja: TranslationKeys = {
   terminal: "ターミナル",
   archiveConversation: "会話をアーカイブ",
   exportConversation: "会話をエクスポート",
+  exportOrShareConversation: "会話をエクスポートまたは共有",
+  sharedPages: "共有ページ",
   checkForNewVersion: "新しいバージョンを確認",
   conversationView: "会話表示",
   seeAllMessages: "すべて表示",

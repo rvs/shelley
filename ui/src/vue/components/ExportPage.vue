@@ -47,6 +47,22 @@
       </div>
     </header>
 
+    <div
+      v-if="shared || shareError"
+      :class="`export-shared${shared ? '' : ' export-shared-error'}`"
+      role="status"
+      data-testid="export-shared"
+    >
+      <template v-if="shared">
+        <span>
+          <b>Shared as a page</b> (version {{ shared.version }}).
+          {{ shared.access === "everyone" ? "Everyone here can open it." : "Only you can open it until you add people." }}
+        </span>
+        <a class="export-btn export-btn-primary" :href="shared.url" target="_blank" rel="noopener">Open the page ↗</a>
+        <button class="export-btn" @click="onCopyShared">Copy link</button>
+      </template>
+      <template v-else>Sharing failed: {{ shareError }}</template>
+    </div>
     <main class="export-panes">
       <section
         :class="`export-pane export-pane-edit${mobilePane === 'edit' ? ' export-pane-shown' : ''}`"
@@ -56,7 +72,17 @@
           <span class="export-pane-label">Markdown</span>
           <div class="export-pane-actions">
             <button class="export-btn" @click="onCopySource">Copy</button>
-            <button class="export-btn export-btn-primary" @click="onDownload">Download .md</button>
+            <button class="export-btn" @click="onDownload">Download .md</button>
+            <button
+              v-if="shareAvailable"
+              class="export-btn export-btn-primary"
+              :disabled="sharing"
+              title="Publish what is in this editor as a page for the other users of this machine. Only you can open it until you add people."
+              data-testid="export-share"
+              @click="onShare"
+            >
+              {{ sharing ? "Sharing…" : shared ? "Share again" : "Share as a page" }}
+            </button>
           </div>
         </div>
         <textarea
@@ -95,6 +121,12 @@ import type { Conversation, Message } from "../../types";
 import { conversationToMarkdown } from "../../utils/conversationMarkdown";
 import { copyText } from "../../utils/clipboard";
 import MarkdownContent from "./MarkdownContent.vue";
+import {
+  checkShareService,
+  publishPage,
+  shareAvailable,
+  type SharedPage,
+} from "../composables/shareService";
 
 const props = defineProps<{ conversationId: string }>();
 
@@ -228,6 +260,32 @@ async function onCopySource() {
 
 async function onCopyPreview() {
   showToast((await copyText(source.value)) ? "Copied as text" : "Copy failed");
+}
+
+// Publish the Markdown as it stands in the editor, so what leaves the
+// conversation is what the user has just read and trimmed. Comments on the
+// page that mention @shelley come back to this conversation.
+checkShareService();
+const sharing = ref(false);
+const shared = ref<SharedPage | null>(null);
+const shareError = ref("");
+async function onShare() {
+  sharing.value = true;
+  shareError.value = "";
+  try {
+    const title = `Conversation: ${conversation.value?.slug || props.conversationId}`;
+    shared.value = await publishPage(title, props.conversationId, { "index.md": source.value });
+    showToast("Shared as a page");
+  } catch (err) {
+    shareError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    sharing.value = false;
+  }
+}
+
+async function onCopyShared() {
+  await navigator.clipboard.writeText(shared.value!.url);
+  showToast("Link copied");
 }
 
 function onDownload() {

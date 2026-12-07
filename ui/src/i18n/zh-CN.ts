@@ -93,6 +93,8 @@ export const zhCN: TranslationKeys = {
   terminal: "终端",
   archiveConversation: "归档对话",
   exportConversation: "导出对话",
+  exportOrShareConversation: "导出或分享对话",
+  sharedPages: "共享页面",
   checkForNewVersion: "检查新版本",
   conversationView: "对话视图",
   seeAllMessages: "查看全部",

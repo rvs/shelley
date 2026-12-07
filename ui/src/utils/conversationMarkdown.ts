@@ -88,8 +88,30 @@ function header(conversation: Conversation | undefined, messages: Message[]): st
   return lines.join("\n");
 }
 
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// The one line that says what a tool was asked: its first text input.
+function toolGist(input: unknown): string {
+  const first =
+    typeof input === "string"
+      ? input
+      : Object.values((input as Record<string, unknown>) ?? {}).find((v) => typeof v === "string");
+  const line = ((first as string) ?? "").trim().split("\n")[0];
+  return line.length > 90 ? line.slice(0, 90) + "…" : line;
+}
+
 // Render a single message's content blocks into markdown sections.
-function renderMessage(message: Message, opts: Required<ConversationMarkdownOptions>): string[] {
+// calls and results hold every tool call id and result of the conversation;
+// underAssistant says the previous section was the assistant's too.
+function renderMessage(
+  message: Message,
+  opts: Required<ConversationMarkdownOptions>,
+  calls: Set<string>,
+  results: Map<string, LLMContent>,
+  underAssistant: boolean,
+): string[] {
   const out: string[] = [];
 
   // Error / warning messages carry their text in user_data or llm_data.
@@ -130,7 +152,7 @@ function renderMessage(message: Message, opts: Required<ConversationMarkdownOpti
         c.Type === TYPE_TOOL_USE ||
         c.Type === TYPE_SERVER_TOOL_USE,
     );
-    if (hasVisible) {
+    if (hasVisible && !underAssistant) {
       out.push("## Assistant");
       out.push("");
     }
@@ -162,20 +184,33 @@ function renderMessage(message: Message, opts: Required<ConversationMarkdownOpti
       }
       case TYPE_TOOL_USE:
       case TYPE_SERVER_TOOL_USE: {
-        // Tool calls and their inputs are always recorded.
+        // One collapsed line per tool call, as in the chat: the tool and
+        // what it was asked, opening to the full input and the result.
         const name = content.ToolName || "tool";
-        out.push(`**🛠️ Tool: \`${name}\`**`);
+        const gist = toolGist(content.ToolInput);
+        const result = results.get(content.ID);
+        const failed = result?.ToolError ? " ⚠️" : "";
+        out.push(`<details><summary>🛠️ <code>${escapeHtml(name)}</code> ${escapeHtml(gist)}${failed}</summary>`);
         out.push("");
         const input = stringifyValue(content.ToolInput);
         if (input.trim()) {
           out.push(fence(input, "json"));
           out.push("");
         }
-        // Server tool results (e.g. web_search) ride along on the same block.
+        const text = opts.includeToolOutputs ? toolResultText(result?.ToolResult) : "";
+        if (text.trim()) {
+          out.push(result?.ToolError ? "**Result (error)**" : "**Result**");
+          out.push("");
+          out.push(fence(text));
+          out.push("");
+        }
+        out.push("</details>");
+        out.push("");
         break;
       }
       case TYPE_TOOL_RESULT: {
-        if (!opts.includeToolOutputs) break;
+        // Shown inside its tool call; alone only if the call is not here.
+        if (!opts.includeToolOutputs || (content.ToolUseID && calls.has(content.ToolUseID))) break;
         const text = toolResultText(content.ToolResult);
         if (text.trim()) {
           const label = content.ToolError ? "Result (error)" : "Result";
@@ -222,12 +257,24 @@ export function conversationToMarkdown(
 
   const parts: string[] = [header(conversation, messages)];
 
+  const calls = new Set<string>();
+  const results = new Map<string, LLMContent>();
+  for (const message of messages) {
+    for (const c of llmData(message)?.Content ?? []) {
+      if (c.Type === TYPE_TOOL_USE || c.Type === TYPE_SERVER_TOOL_USE) calls.add(c.ID);
+      if (c.Type === TYPE_TOOL_RESULT && c.ToolUseID) results.set(c.ToolUseID, c);
+    }
+  }
+
+  // The assistant's turn runs over many messages; it gets one heading.
+  let underAssistant = false;
   for (const message of messages) {
     // Skip distill/system bookkeeping messages; they're UI scaffolding.
     if (message.type === "system") continue;
-    const rendered = renderMessage(message, opts);
+    const rendered = renderMessage(message, opts, calls, results, underAssistant);
     if (rendered.length) {
       parts.push(rendered.join("\n"));
+      underAssistant = !rendered[0].startsWith("## User") && !rendered[0].startsWith("### ");
     }
   }
 

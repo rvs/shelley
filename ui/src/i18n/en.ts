@@ -94,6 +94,8 @@ export const en: TranslationKeys = {
   terminal: "Terminal",
   archiveConversation: "Archive Conversation",
   exportConversation: "Export Conversation",
+  exportOrShareConversation: "Export or Share Conversation",
+  sharedPages: "Shared Pages",
   checkForNewVersion: "Check for New Version",
   conversationView: "Conversation view",
   seeAllMessages: "See All",

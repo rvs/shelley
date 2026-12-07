@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/BurntSushi/toml v1.6.0
+	github.com/aifoundry-org/spacecat v0.22.974505643-0.20261207182136-0aa0b536f52e
 	github.com/boldsoftware/shelley/lazycue v0.0.0-00010101000000-000000000000
 	github.com/chromedp/cdproto v0.0.0-20260922220944-a19bff23514f
 	github.com/chromedp/chromedp v0.16.0

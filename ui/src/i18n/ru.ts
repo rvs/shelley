@@ -96,6 +96,8 @@ export const ru: TranslationKeys = {
   terminal: "Терминал",
   archiveConversation: "Архивировать диалог",
   exportConversation: "Экспортировать диалог",
+  exportOrShareConversation: "Экспортировать или поделиться диалогом",
+  sharedPages: "Общие страницы",
   checkForNewVersion: "Проверить обновления",
   conversationView: "Вид беседы",
   seeAllMessages: "Показать всё",

@@ -94,6 +94,8 @@ export const upgoer5: TranslationKeys = {
   terminal: "Computer Window",
   archiveConversation: "Put Away Talk",
   exportConversation: "Save Out Talk",
+  exportOrShareConversation: "Save Out or Share Talk",
+  sharedPages: "Shared Pages",
   checkForNewVersion: "Look for a newer one",
   conversationView: "Talk view",
   seeAllMessages: "See all",
