@@ -93,11 +93,12 @@ Run `make`. Run `make serve` to start Shelley locally.
 ## Docker
 
 `make docker` builds a container image that runs Shelley on Ubuntu 24.04. It
-first builds a Debian package with goreleaser (`make deb`), then installs that
-`.deb` into the image alongside the OpenSSH client and server.
+first builds the Debian packages with goreleaser (`make deb`), then installs
+`shelley` and `shelley-system` into the image alongside the OpenSSH client and
+server.
 
 Shelley runs inside the container as the `shelley` system user provisioned by
-the `.deb`'s postinstall; its SQLite DB lives in that user's home,
+`shelley-system`'s postinstall; its SQLite DB lives in that user's home,
 `/var/lib/shelley`. Override the image tag with:
 
 ```
@@ -106,6 +107,12 @@ make docker IMAGE=myrepo/shelley:tag
 
 The image is built with `docker build --squash` so the intermediate apt/dpkg
 layers are flattened away.
+
+## Shared hosts
+
+On a machine with several UNIX users, the `shelley-tailnet` package gives
+each of them their own always-on Shelley, reachable only by them over
+Tailscale. See [docs/tailnet.md](docs/tailnet.md).
 
 ## Dev Tricks
 

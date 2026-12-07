@@ -10,33 +10,32 @@
 
 FROM ubuntu:24.04 AS build
 
-# The prebuilt shelley .deb (from goreleaser), copied into the build context
-# by the Makefile.
-ARG SHELLEY_DEB=shelley.deb
+# The prebuilt shelley and shelley-system .debs (from goreleaser) are copied
+# into the build context by the Makefile.
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-COPY ${SHELLEY_DEB} /tmp/shelley.deb
+COPY shelley.deb shelley-system.deb /tmp/
 
 RUN set -eux; \
     apt-get update; \
     # openssh client + server and sudo. The shelley .deb depends on
-    # ca-certificates, so apt pulls that in when the package is installed below.
+    # ca-certificates, so apt pulls that in when the packages are installed below.
     apt-get install -y --no-install-recommends \
         openssh-client \
         openssh-server \
         sshfs \
         sudo; \
-    # Installing the .deb runs its postinstall, which creates the 'shelley'
-    # system user (home /var/lib/shelley) that the service runs as.
-    apt-get install -y --no-install-recommends /tmp/shelley.deb; \
+    # shelley-system's postinstall creates the 'shelley' system user (home
+    # /var/lib/shelley) that the service runs as.
+    apt-get install -y --no-install-recommends /tmp/shelley.deb /tmp/shelley-system.deb; \
     # smithd filesystem loans authenticate this exact non-root runtime user
     # with a one-time public key and run a forced SSHFS command. OpenSSH rejects
     # locked accounts and accounts whose shell is nologin, even when password
     # authentication is disabled.
     usermod --shell /bin/sh shelley; \
     passwd --delete shelley; \
-    rm -f /tmp/shelley.deb; \
+    rm -f /tmp/shelley.deb /tmp/shelley-system.deb; \
     # The system user has no password, so grant passwordless sudo explicitly.
     printf '%s\n' 'shelley ALL=(ALL:ALL) NOPASSWD:ALL' > /etc/sudoers.d/shelley; \
     chmod 0440 /etc/sudoers.d/shelley; \
@@ -55,7 +54,7 @@ COPY --from=build / /
 
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ENV HOME=/var/lib/shelley
-# Run as the 'shelley' system user provisioned by the .deb's postinstall; it
+# Run as the 'shelley' system user provisioned by shelley-system's postinstall; it
 # owns /var/lib/shelley, where the SQLite DB lives.
 USER shelley
 WORKDIR /var/lib/shelley

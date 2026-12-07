@@ -141,24 +141,22 @@ IMAGE ?= shelley:latest
 # make's $(shell ...) call and breaks parsing. A sed pipeline has no such issue.
 DEB_ARCH := $(shell uname -m | sed -e 's/^x86_64$$/amd64/' -e 's/^aarch64$$/arm64/')
 
-# Build the shelley .deb via goreleaser (snapshot: no git tag required).
-# Output lands in dist/shelley_<version>_linux_<arch>.deb.
+# Build the .debs (shelley, shelley-system, shelley-tailnet) via goreleaser
+# (snapshot: no git tag required). Output lands in
+# dist/<package>_<version>_linux_<arch>.deb.
 deb: exe-scroll-all ui-release templates
 	@echo "Building Debian package with goreleaser..."
 	goreleaser release --snapshot --clean --skip=publish,announce,validate
 
-# Build the container image, feeding it the freshly built .deb. Uses --squash
+# Build the container image, feeding it the freshly built .debs. Uses --squash
 # to flatten the image so intermediate apt/dpkg layers aren't shipped.
 docker: deb
 	@set -e; \
-	deb=$$(ls -t dist/shelley_*_linux_$(DEB_ARCH).deb | head -n1); \
-	if [ -z "$$deb" ]; then echo "no .deb found in dist/ for arch $(DEB_ARCH)" >&2; exit 1; fi; \
-	echo "Building $(IMAGE) from $$deb..."; \
-	cp "$$deb" shelley.deb; \
-	trap 'rm -f shelley.deb' EXIT; \
-	docker build --squash \
-		--build-arg SHELLEY_DEB=shelley.deb \
-		-t $(IMAGE) .
+	trap 'rm -f shelley.deb shelley-system.deb' EXIT; \
+	cp dist/shelley_*_linux_$(DEB_ARCH).deb shelley.deb; \
+	cp dist/shelley-system_*_linux_all.deb shelley-system.deb; \
+	echo "Building $(IMAGE)..."; \
+	docker build --squash -t $(IMAGE) .
 
 # Clean build artifacts
 clean:
@@ -169,7 +167,7 @@ clean:
 	rm -f *.db
 	rm -f templates/*.tar.gz
 	rm -rf dist/
-	rm -f shelley.deb
+	rm -f shelley.deb shelley-system.deb
 
 # Build and (re)start the demo server
 demo:
@@ -192,7 +190,7 @@ help:
 	@echo "  serve         Start Shelley server"
 	@echo "  serve-test    Start Shelley with predictable model"
 	@echo "  clean         Clean build artifacts"
-	@echo "  deb           Build the Debian package via goreleaser"
+	@echo "  deb           Build the Debian packages via goreleaser"
 	@echo "  docker        Build the flattened Docker image (builds deb first)"
 	@echo "  demo          Build and (re)start the demo server"
 	@echo "  help          Show this help"
