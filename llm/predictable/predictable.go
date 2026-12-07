@@ -399,6 +399,10 @@ func (s *Service) Do(ctx context.Context, req *llm.Request) (*llm.Response, erro
 			return s.makeThinkingResponse(thoughts, inputTokens), nil
 		}
 
+		if filePath, ok := strings.CutPrefix(inputText, "html: "); ok {
+			return s.makeOutputIframeResponse(filePath, inputTokens), nil
+		}
+
 		if filePath, ok := strings.CutPrefix(inputText, "patch: "); ok {
 			return s.makePatchToolResponse(filePath, inputTokens), nil
 		}
@@ -791,6 +795,28 @@ func (s *Service) makeThinkingResponse(thoughts string, inputTokens uint64) *llm
 			OutputTokens: outputTokens,
 			CostUSD:      0.002,
 		},
+	}
+}
+
+// makeOutputIframeResponse creates a response that shows an HTML file.
+func (s *Service) makeOutputIframeResponse(path string, inputTokens uint64) *llm.Response {
+	toolInput, _ := json.Marshal(map[string]string{"path": path, "title": "Demo page"})
+	return &llm.Response{
+		ID:    fmt.Sprintf("pred-html-%d", time.Now().UnixNano()),
+		Type:  "message",
+		Role:  llm.MessageRoleAssistant,
+		Model: "predictable-v1",
+		Content: []llm.Content{
+			{Type: llm.ContentTypeText, Text: "Here is the page."},
+			{
+				ID:        fmt.Sprintf("tool_%d", time.Now().UnixNano()%1000),
+				Type:      llm.ContentTypeToolUse,
+				ToolName:  "output_iframe",
+				ToolInput: toolInput,
+			},
+		},
+		StopReason: llm.StopReasonToolUse,
+		Usage:      llm.Usage{InputTokens: inputTokens, OutputTokens: 10},
 	}
 }
 

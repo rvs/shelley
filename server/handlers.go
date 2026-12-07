@@ -1459,6 +1459,22 @@ func (s *Server) handleChatConversation(w http.ResponseWriter, r *http.Request, 
 		}
 	}
 
+	// /present, like /btw, starts or messages a detached child and is no
+	// turn of this conversation.
+	if intent, ok := parsePresent(req.Message); ok {
+		presenter, err := s.present(ctx, conversationID, intent)
+		if errors.Is(err, errNestedBtwReader) || errors.Is(err, errBtwParentDraft) || errors.Is(err, errNothingToPresent) {
+			http.Error(w, strings.ReplaceAll(err.Error(), "/btw", "/present"), http.StatusBadRequest)
+			return
+		}
+		if err != nil {
+			s.internalError(w, "Failed to start the presenter", err, "conversationID", conversationID)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{"status": "accepted", "presenter": presenter})
+		return
+	}
+
 	// Drafts can have their model/cwd retargeted right up to send. Validate
 	// send-time overrides the same way the new-conversation path does, then
 	// apply them and promote (clearing is_draft and the draft body) in ONE

@@ -1363,6 +1363,12 @@ func (s *Server) getOrCreateConversationManager(ctx context.Context, conversatio
 			manager.decorateService = func(service llm.Service) (llm.Service, error) {
 				return newBtwService(context.Background(), s.logger, s.db, btwIdentity.ParentConversationID, btwIdentity.ParentPointer, btwReaderParentHistoryLimit, service)
 			}
+		case roleWorker:
+			if presenter, ok := db.PresenterIdentity(*conversation); ok {
+				manager.decorateService = func(service llm.Service) (llm.Service, error) {
+					return newBtwService(context.Background(), s.logger, s.db, presenter.ParentConversationID, presenter.ParentPointer, presenterParentHistoryLimit, service)
+				}
+			}
 		}
 		// Hydrate runs DB transactions, which fire OnCommit hooks. Those hooks
 		// (e.g. notify on the conversation list patch stream) acquire s.mu, so
@@ -1895,7 +1901,7 @@ func (s *Server) hasActiveDelegatedWork(ctx context.Context, conversationID stri
 		return false, fmt.Errorf("load subagents: %w", err)
 	}
 	children = slices.DeleteFunc(children, func(c generated.Conversation) bool {
-		return !isManagedChild(c) || isBtwReader(c)
+		return !isManagedChild(c) || isDetachedChild(c)
 	})
 	if slices.ContainsFunc(children, func(c generated.Conversation) bool { return c.AgentWorking }) {
 		return true, nil
@@ -2397,6 +2403,7 @@ func (s *Server) StartWithListeners(tcpListener net.Listener, socketPath string)
 	// Start auto-upgrade routine
 	go s.autoUpgradeRoutine()
 	go s.idleRestartRoutine()
+	go s.shareNoticeRoutine(context.Background())
 
 	// Get actual port from listener. With -listen-unix the web UI is reachable
 	// only through a Unix socket; there is no port then, and

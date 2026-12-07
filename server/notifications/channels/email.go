@@ -122,6 +122,10 @@ func formatEmailMessage(event notifications.Event) (subject, body string) {
 		}
 		return subject, body
 
+	case notifications.EventNotice:
+		p, _ := event.Payload.(notifications.NoticePayload)
+		return p.Title, strings.TrimSpace(p.URL + "\n\n" + p.Body)
+
 	default:
 		return "", ""
 	}

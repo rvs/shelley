@@ -59,6 +59,32 @@
             </svg>
           </button>
           <button
+            v-if="shareAvailable"
+            v-tooltip.top="'Share with others on this machine'"
+            class="output-iframe-tool-open-btn"
+            aria-label="Share"
+            data-testid="output-iframe-share"
+            :disabled="sharing"
+            @click.stop="handleShare"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <line x1="8.6" y1="13.5" x2="15.4" y2="17.5" />
+              <line x1="15.4" y1="6.5" x2="8.6" y2="10.5" />
+            </svg>
+          </button>
+          <button
             v-tooltip.top="'Open in new tab'"
             class="output-iframe-tool-open-btn"
             aria-label="Open in new tab"
@@ -89,6 +115,25 @@
           <ToolChevron :expanded="isExpanded" />
         </button>
       </div>
+    </div>
+
+    <div v-if="shared || shareError" class="output-iframe-tool-shared" role="status">
+      <template v-if="shared">
+        <span>
+          Shared as v{{ shared.version }} ·
+          {{ shared.access === "everyone" ? "everyone here can open it" : "only you can open it until you add people" }}
+        </span>
+        <a :href="shared.url" target="_blank" rel="noopener">Open to share and see comments</a>
+        <button @click.stop="copyShared">{{ copied ? "Copied" : "Copy link" }}</button>
+        <details v-if="shared.warnings?.length" class="output-iframe-tool-shared-warnings">
+          <summary>{{ shared.warnings.length }} thing{{ shared.warnings.length > 1 ? "s" : "" }} worth improving</summary>
+          <ul>
+            <li v-for="w in shared.warnings" :key="w">{{ w }}</li>
+          </ul>
+          Ask Shelley to fix them and share again.
+        </details>
+      </template>
+      <span v-else class="output-iframe-tool-shared-error">{{ shareError }}</span>
     </div>
 
     <div v-if="isExpanded" class="output-iframe-tool-details">
@@ -152,6 +197,13 @@ import { chunkMountKey } from "../chunkMount";
 import McpAppFrame from "../McpAppFrame.vue";
 import { APP_BRIDGE_SOURCE } from "../../../appBridge/source";
 import { prependToPage } from "../../../services/mcpAppHost";
+import { CurrentConversationIdKey } from "../../composables/subagentLive";
+import {
+  checkShareService,
+  publishPage,
+  shareAvailable,
+  type SharedPage,
+} from "../../composables/shareService";
 
 interface EmbeddedFile {
   name: string;
@@ -502,6 +554,40 @@ async function handleOpenInNewTab(e: MouseEvent) {
   const url = URL.createObjectURL(blob);
   win.location.href = url;
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Publish the page to the host's share service, from where the user picks
+// who may open it. Comments mentioning @shelley come back to this conversation.
+const currentConversationId = inject(CurrentConversationIdKey, null);
+const sharing = ref(false);
+const shared = ref<SharedPage | null>(null);
+const shareError = ref("");
+const copied = ref(false);
+onMounted(checkShareService);
+
+async function handleShare() {
+  if (!html.value) return;
+  sharing.value = true;
+  shareError.value = "";
+  try {
+    // As for the download: bundled files travel beside the page, not inside it.
+    const standalone = await inlineLibrariesIntoHtml(html.value);
+    const all: Record<string, string> = {
+      "index.html": hasMultipleFiles.value ? getOriginalHtml(standalone) : standalone,
+    };
+    for (const file of files.value) all[file.path || file.name] = file.content;
+    shared.value = await publishPage(title.value, currentConversationId?.value ?? null, all);
+  } catch (err) {
+    shareError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    sharing.value = false;
+  }
+}
+
+async function copyShared() {
+  if (!shared.value) return;
+  await navigator.clipboard.writeText(shared.value.url);
+  copied.value = true;
 }
 
 // Download files - single HTML or zip with all files

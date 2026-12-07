@@ -6,9 +6,17 @@ function notifTitle(hostname: string, slug: string): string {
 }
 
 export function browserNotificationHandler(event: NotificationEvent): void {
-  if (!document.hidden) return;
   if (typeof Notification === "undefined") return;
   if (Notification.permission !== "granted") return;
+  // News from elsewhere (a comment on a shared page) is worth showing even
+  // when this tab is in front: nothing on screen changes to tell of it.
+  if (event.type === "notice") {
+    const n = new Notification(event.payload?.title || "Shelley", { body: event.payload?.body || "" });
+    const url = event.payload?.url;
+    if (url) n.onclick = () => window.open(url, "_blank", "noopener");
+    return;
+  }
+  if (!document.hidden) return;
 
   const hostname = event.payload?.hostname || window.__SHELLEY_INIT__?.hostname || "localhost";
   const slug = event.payload?.conversation_title || "";

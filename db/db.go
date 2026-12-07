@@ -318,6 +318,8 @@ type ConversationOptions struct {
 	// Kind identifies specialized child conversations. Empty is a normal chat.
 	Kind          string            `json:"kind,omitempty"`
 	ParentPointer *BtwParentPointer `json:"parent_pointer,omitempty"`
+	// SyncedPointer is how far into its parent a presenter has been shown.
+	SyncedPointer *BtwParentPointer `json:"synced_pointer,omitempty"`
 	// ToolOverrides maps tool name to "on" or "off". Tools not listed use their default.
 	ToolOverrides map[string]string `json:"tool_overrides,omitempty"`
 	// DisableAllTools disables every tool by default; ToolOverrides with "on" re-enable individual tools.

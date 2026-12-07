@@ -16,6 +16,11 @@ export const SLASH_COMMANDS = {
     description: "asks a one-off side question",
     takesArgs: true,
   },
+  PRESENT: {
+    command: "/present",
+    description: "keeps a presentation page of this conversation",
+    takesArgs: true,
+  },
   TRANSCRIPTION: {
     command: "/transcription",
     description: "transcribes an uploaded recording",

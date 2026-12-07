@@ -14,6 +14,7 @@ func shareAvailable() bool { return sharing.Local().Available() }
 func (s *Server) registerShareRoutes(api *http.ServeMux) {
 	api.HandleFunc("GET /api/share", s.handleShareInfo)
 	api.HandleFunc("POST /api/share/publish", s.handleSharePublish)
+	s.registerSharedPagesRoutes(api)
 }
 
 // handleShareInfo tells the UI whether to offer sharing.

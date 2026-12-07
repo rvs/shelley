@@ -238,7 +238,7 @@ export interface TemplateProblem {
   message: string;
 }
 // Notification event types
-export type NotificationEventType = "agent_done" | "agent_error";
+export type NotificationEventType = "agent_done" | "agent_error" | "notice";
 
 export interface NotificationEvent extends Omit<NotificationEventForTS, "type"> {
   type: NotificationEventType;

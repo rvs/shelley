@@ -76,15 +76,27 @@ type btwFrozenMessage struct {
 // formatBtwFrozenReference renders the parent's context as of the frozen
 // pointer — the same compacted view the parent's model had — as reference text.
 func formatBtwFrozenReference(logger logWarner, rows []generated.Message, recentLimit int) (string, error) {
+	return formatParentReference(logger, rows, recentLimit, -1)
+}
+
+// formatParentReference is formatBtwFrozenReference when after is negative.
+// Otherwise it renders only what the parent's rows past sequence id after
+// added, without the system prompt: an update for a child that has the rest.
+func formatParentReference(logger logWarner, rows []generated.Message, recentLimit int, after int64) (string, error) {
 	items, systemMessages, err := compactedContext(logger, rows)
 	if err != nil {
 		return "", fmt.Errorf("build frozen parent context: %w", err)
 	}
 	var system, history []btwFrozenMessage
 	for _, m := range systemMessages {
-		system = append(system, btwFrozenMessage{system: true, message: m})
+		if after < 0 {
+			system = append(system, btwFrozenMessage{system: true, message: m})
+		}
 	}
 	for _, it := range items {
+		if after >= 0 && (it.source == nil || it.source.SequenceID <= after) {
+			continue
+		}
 		message := it.message
 		if it.source != nil && it.source.Type == string(db.MessageTypeUser) && it.source.UserData != nil {
 			message, err = messageWithSenderProvenance(message, []byte(*it.source.UserData))

@@ -121,6 +121,12 @@ func formatDiscordMessage(event notifications.Event) *discordMessage {
 		}
 		return &discordMessage{Embeds: []discordEmbed{embed}}
 
+	case notifications.EventNotice:
+		p, _ := event.Payload.(notifications.NoticePayload)
+		return &discordMessage{Embeds: []discordEmbed{{
+			Title: p.Title, URL: p.URL, Description: p.Body, Color: 0x5b5bd6, Timestamp: event.Timestamp.Format(time.RFC3339),
+		}}}
+
 	default:
 		return nil
 	}

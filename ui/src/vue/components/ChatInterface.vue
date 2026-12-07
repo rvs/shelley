@@ -192,6 +192,22 @@
       "
     />
 
+    <SharedPagesStrip
+      v-if="shareAvailable"
+      :conversation-id="conversationId"
+      :refresh-key="`${conversationWorking}-${sharedPagesTick}`"
+      @present="(intent) => sendMessage(`/present ${intent}`, [], false, false)"
+      @research="
+        (need) =>
+          sendMessage(
+            `The presenter of this conversation's page needs this researched before the page can say it:\n\n${need}`,
+            [],
+            false,
+            false,
+          )
+      "
+    />
+
     <!-- Messages area -->
     <div class="messages-area-wrapper" :aria-busy="loading">
       <PageFrames
@@ -996,6 +1012,8 @@ import {
 } from "./autoCompaction";
 import { api, ApiError, apiJSON, checkoutTarget, modelProvidersApi, profilesApi } from "../../services/api";
 import { btwStore } from "../../services/btwStore";
+import SharedPagesStrip from "./SharedPagesStrip.vue";
+import { checkShareService, shareAvailable } from "../composables/shareService";
 import { messageStore } from "../../services/messageStore";
 import { cacheDiag } from "../../services/cacheDiag";
 import {
@@ -1408,6 +1426,8 @@ const tocPending = computed(
     !!props.conversationId && !props.currentConversation?.is_draft && messages.value.length === 0,
 );
 const btwExchanges = ref<BtwExchange[]>([]);
+// Bumped when this conversation's shared pages or presenter may have changed.
+const sharedPagesTick = ref(0);
 
 // The id of the bottom-most message in the conversation. Provided to
 // descendant Message components (through the recursive MessageRenderNode) so
@@ -4652,6 +4672,26 @@ async function sendMessage(
     const path = commandLine.slice(SLASH_COMMANDS.TRANSCRIPTION.command.length).trim();
     if (!path) throw new Error("Provide a recording path to transcribe.");
     await submitTranscriptionCommand(path, contextLines.join("\n").trim());
+    return;
+  }
+
+  if (dispatch.route === "present") {
+    if (!props.conversationId || props.currentConversation?.is_draft) {
+      const err = new Error("Start a conversation before presenting it.");
+      error.value = err.message;
+      throw err;
+    }
+    try {
+      error.value = null;
+      const request = { message, model: selectedModel.value };
+      await (fromComposer
+        ? sendComposerCommand(props.conversationId, request)
+        : api.sendMessage(props.conversationId, request));
+      sharedPagesTick.value++;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "Failed to start the presenter";
+      throw err;
+    }
     return;
   }
 

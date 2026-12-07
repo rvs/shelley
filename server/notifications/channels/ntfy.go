@@ -176,6 +176,10 @@ func (n *ntfy) formatMessage(event notifications.Event) *ntfyMessage {
 		}
 		return msg
 
+	case notifications.EventNotice:
+		p, _ := event.Payload.(notifications.NoticePayload)
+		return &ntfyMessage{Topic: n.topic, Priority: n.donePriority, Tags: []string{"speech_balloon"}, Title: p.Title, Message: p.Body, Click: p.URL}
+
 	default:
 		return nil
 	}
